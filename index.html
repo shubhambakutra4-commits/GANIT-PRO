@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ganit Pro Calculator</title>
+<meta name="claude:search" content="A mobile calculator app with basic and scientific keypads, calculation history and a currency converter. Exchange rates are approximate and can be edited.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light;--bg:#dfe6e4;--key:#fff;--fn:#c3d3cf;--ink:#132624;--mute:#4f6864;--op:#0f6b5c;--opink:#fff;--eq:#f2b33d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1d1b;--key:#1c302d;--fn:#2b4541;--ink:#eaf4f1;--mute:#9cb8b2;--op:#35a68f;--opink:#04211b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1d1b;--key:#1c302d;--fn:#2b4541;--ink:#eaf4f1;--mute:#9cb8b2;--op:#35a68f;--opink:#04211b}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:430px;height:100%;margin:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--key);min-width:0}
+button{cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(.88)}
+:focus-visible{outline:3px solid var(--eq)}
+nav{display:flex;gap:6px}
+nav button{flex:1;padding:9px;background:transparent}
+nav .on{background:var(--fn);font-weight:700}
+section{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+[hidden]{display:none!important}
+#screen{text-align:right;padding:4px 8px;overflow-wrap:anywhere}
+#expr{font-size:1.5rem;color:var(--mute);min-height:1.8rem}
+#res{font-size:2.8rem;font-weight:300;min-height:3.4rem}
+#hist{flex:1;min-height:0;overflow:auto;text-align:right;font-size:.9rem}
+#hist button{display:block;width:100%;background:none;text-align:right;color:var(--mute);padding:3px 8px}
+.pad{display:grid;gap:6px}
+.pad button{height:clamp(36px,7.2vh,60px);font-size:1.25rem}
+#sci{grid-template-columns:repeat(5,1fr)}
+#sci button{font-size:.95rem;background:var(--fn);height:clamp(30px,5.2vh,44px)}
+#keys{grid-template-columns:repeat(4,1fr)}
+.pad .op{background:var(--op);color:var(--opink)}
+.pad .fn{background:var(--fn)}
+.pad .eq{background:var(--eq);color:#241800}
+.row{display:flex;gap:8px}
+.row input,.row select{padding:14px;font-size:1.3rem}
+.row input{flex:1;width:100%}
+label{color:var(--mute);font-size:.9rem}
+#out{font-size:2.2rem;margin:8px 0;overflow-wrap:anywhere}
+.wide{padding:12px;background:var(--fn)}
+body{background:repeating-linear-gradient(0deg,#8882 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,#8882 0 1px,transparent 1px 28px),radial-gradient(circle at 15% 0,#2fbfa066,transparent 55%),radial-gradient(circle at 100% 100%,#f2b33d55,transparent 55%),var(--bg)}
+header{font-weight:700;font-size:1.15rem;text-align:center}
+nav button{font-size:.85rem}
+nav b{display:block;font-size:1.4rem}
+#cur{overflow:auto}
+a{color:var(--op)}
+</style>
+</head>
+<body>
+<main>
+<header>Ganit Pro</header>
+<nav aria-label="Mode"><button data-m="basic" class="on"><b>±</b>Normal</button><button data-m="sci"><b>π</b>Scientific</button><button data-m="cur"><b>$</b>Currency</button></nav>
+<section id="calc">
+<div id="hist" aria-label="History"></div>
+<div id="screen" aria-live="polite"><div id="expr"></div><div id="res">0</div></div>
+<div id="sci" class="pad" hidden></div>
+<div id="keys" class="pad"></div>
+</section>
+<section id="cur" hidden>
+<label for="amt">Amount</label>
+<div class="row"><input id="amt" inputmode="decimal" value="1000"><select id="from" aria-label="From currency"></select></div>
+<button class="wide" id="swap">Swap currencies</button>
+<div class="row"><select id="to" aria-label="To currency" style="flex:1"></select></div>
+<div id="out" aria-live="polite"></div>
+<label id="rl" for="rate"></label>
+<div class="row"><input id="rate" inputmode="decimal"></div>
+<label id="status"></label>
+<button class="wide" id="refresh">Update live rates</button>
+<label><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a>. Converts amounts only; it does not send money.</label>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let e='',ans=0,mem=0,deg=true,done=false,hist=load('hist',[]);
+
+function evaluate(s){
+  const t=s.match(/\d+\.?\d*(E[+-]?\d+)?|\.\d+|asin|acos|atan|sin|cos|tan|log|ln|Ans|\S/g)||[];
+  let i=0;
+  const eat=x=>t[i]===x&&(i++,true);
+  const rad=x=>deg?x*Math.PI/180:x, un=x=>deg?x*180/Math.PI:x;
+  const F={sin:x=>Math.sin(rad(x)),cos:x=>Math.cos(rad(x)),tan:x=>Math.abs(Math.cos(rad(x)))<1e-12?NaN:Math.tan(rad(x)),asin:x=>un(Math.asin(x)),acos:x=>un(Math.acos(x)),atan:x=>un(Math.atan(x)),log:Math.log10,ln:Math.log,'√':Math.sqrt};
+  const sum=()=>{let v=term();for(;;){
+    let sign=eat('+')?1:eat('−')?-1:0;if(!sign)return v;
+    const start=i;let w=term();
+    if(t[i-1]==='%'&&i-start===2)w*=v;
+    v+=sign*w}};
+  const term=()=>{let v=neg();for(;;){
+    if(eat('×'))v*=neg();else if(eat('÷'))v/=neg();
+    else if(i<t.length&&!['+','−',')'].includes(t[i]))v*=neg();
+    else return v}};
+  const neg=()=>eat('−')?-neg():pow();
+  const pow=()=>{const v=post();return eat('^')?v**neg():v};
+  const post=()=>{let v=atom();for(;;){
+    if(eat('%'))v/=100;
+    else if(eat('!')){if(v<0||v%1||v>170)return NaN;let r=1;for(let k=2;k<=v;k++)r*=k;v=r}
+    else return v}};
+  const atom=()=>{const x=t[i++];
+    if(x==='('){const v=sum();eat(')');return v}
+    if(F[x])return F[x](atom());
+    if(x==='π')return Math.PI;if(x==='e')return Math.E;if(x==='Ans')return ans;
+    return /^[\d.]/.test(x||'')?Number(x):NaN};
+  const v=sum();return i<t.length?NaN:v;
+}
+const fmt=v=>String(Number(v.toPrecision(12))).replace('e','E').replace(/^-/,'−');
+
+function show(){
+  $('expr').textContent=e;
+  const v=e?evaluate(e):0;
+  if(!done)$('res').textContent=Number.isFinite(v)?fmt(v):'';
+  $('hist').replaceChildren(...hist.map(h=>{const b=document.createElement('button');b.textContent=h.e+' = '+h.r;b.onclick=()=>{e=h.e;done=false;show()};return b}));
+  $('hist').scrollTop=1e6;
+}
+function press(k){
+  const cur=Number($('res').textContent.replace('−','-'))||0;
+  if(k==='AC'){e='';done=false}
+  else if(k==='⌫'){e=e.replace(/(asin\(|acos\(|atan\(|sin\(|cos\(|tan\(|log\(|ln\(|√\(|Ans|.)$/,'');done=false}
+  else if(k==='='){
+    if(!e)return;const v=evaluate(e);done=true;
+    if(!Number.isFinite(v)){$('res').textContent='Check the input';return}
+    ans=v;const r=fmt(v);$('res').textContent=r;
+    hist=[...hist,{e,r}].slice(-30);save('hist',hist)}
+  else if(k==='DEG'||k==='RAD'){deg=!deg;done=false;document.querySelector('[data-a]').textContent=deg?'DEG':'RAD'}
+  else if(k==='MC')mem=0;
+  else if(k==='M+')mem+=cur;
+  else{
+    let a=k==='MR'?'('+fmt(mem)+')':({'x²':'^2','xʸ':'^','n!':'!','( )':''}[k]??k);
+    if(/^(a?(sin|cos|tan)|log|ln|√)$/.test(k))a=k+'(';
+    if(k==='( )')a=(e.split('(').length>e.split(')').length&&/[\dπes)!%]$/.test(e))?')':'(';
+    if(done){e=/^([+−×÷^%!]|\^2)$/.test(a)?'Ans':'';done=false}
+    e+=a}
+  show();
+}
+function pad(id,list){list.split(' ').forEach(k=>{
+  const b=document.createElement('button');k=k.replace('_',' ');b.textContent=k;
+  if('÷×−+'.includes(k))b.className='op';else if(k==='=')b.className='eq';else if(['AC','( )','%','⌫'].includes(k))b.className='fn';
+  if(k==='DEG')b.dataset.a=1;
+  b.onclick=()=>press(b.dataset.a?b.textContent:k);$(id).append(b)})}
+pad('sci','DEG sin cos tan π asin acos atan ln e x² xʸ √ log n! MC MR M+ Ans ^');
+pad('keys','AC (_) % ÷ 7 8 9 × 4 5 6 − 1 2 3 + 0 . ⌫ =');
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  const m=b.dataset.m;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  $('calc').hidden=m==='cur';$('cur').hidden=m!=='cur';$('sci').hidden=m!=='sci';
+});
+addEventListener('keydown',ev=>{
+  if($('cur').hidden===false||ev.ctrlKey||ev.metaKey)return;
+  const k={'*':'×','/':'÷','-':'−',Enter:'=',Backspace:'⌫',Escape:'AC'}[ev.key]||ev.key;
+  if(/^([\d.+%^!()×÷−=⌫]|AC)$/.test(k)){ev.preventDefault();press(k)}
+});
+
+// units of each currency per 1 US dollar
+const R=Object.assign({USD:1,EUR:.92,GBP:.768,INR:95,JPY:159.75,CNY:6.66,CAD:1.427,AUD:1.51,AED:3.6725,PKR:276.2},load('rates',{}));
+let names;try{names=new Intl.DisplayNames(['en'],{type:'currency'})}catch(e){}
+function fill(f,t){
+  for(const id of ['from','to']){
+    $(id).replaceChildren(...Object.keys(R).sort().map(c=>new Option(c+(names?' - '+names.of(c):''),c)));
+  }
+  $('from').value=f;$('to').value=t;
+}
+fill('INR','USD');
+async function live(){
+  $('status').textContent='Getting live rates…';
+  try{
+    const d=await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+    if(d.result!=='success')throw 0;
+    Object.assign(R,d.rates);
+    const when=new Date(d.time_last_update_unix*1000).toLocaleDateString();
+    save('rates',R);save('when',when);
+    fill($('from').value,$('to').value);conv();
+    $('status').textContent=Object.keys(R).length+' currencies. Rates updated '+when+'.';
+  }catch(e){
+    const when=load('when',null);
+    $('status').textContent=when?'Offline. Using rates from '+when+'.':'Offline. Using rough built-in rates for '+Object.keys(R).length+' currencies.';
+  }
+}
+$('refresh').onclick=live;
+const num=s=>Number(s.replace(/,/g,''));
+function conv(keep){
+  const f=$('from').value,t=$('to').value,x=R[t]/R[f],a=num($('amt').value);
+  $('out').textContent=Number.isFinite(a)?(a*x).toLocaleString(undefined,{maximumFractionDigits:2})+' '+t:'Enter a number';
+  $('rl').textContent='Rate: 1 '+f+' in '+t;
+  $('rate').disabled=f===t;
+  if(!keep)$('rate').value=Number(x.toPrecision(6));
+}
+$('amt').oninput=()=>conv(true);
+$('from').onchange=$('to').onchange=()=>conv();
+$('swap').onclick=()=>{[$('from').value,$('to').value]=[$('to').value,$('from').value];conv()};
+$('rate').oninput=()=>{
+  const x=num($('rate').value),f=$('from').value,t=$('to').value;
+  if(!(x>0))return;
+  if(t==='USD')R[f]=1/x;else R[t]=R[f]*x;
+  save('rates',R);conv(true);
+};
+conv();show();live();
+</script>
+</body>
+</html>
