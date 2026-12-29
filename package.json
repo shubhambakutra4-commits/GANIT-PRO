@@ -1,7 +1,13 @@
 {
   "name": "ganit-pro",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
+  "description": "Ganit Pro 2.0 - calculator, scientific calculator, unit and currency converter",
+  "scripts": {
+    "web:prepare": "node -e \"const fs=require('fs');fs.rmSync('www',{recursive:true,force:true});fs.mkdirSync('www',{recursive:true});for(const p of ['index.html','css','js'])fs.cpSync(p,'www/'+p,{recursive:true})\"",
+    "android:sync": "npm run web:prepare && cap sync android",
+    "android:open": "cap open android"
+  },
   "dependencies": {
     "@capacitor/android": "7.4.3",
     "@capacitor/core": "7.4.3"

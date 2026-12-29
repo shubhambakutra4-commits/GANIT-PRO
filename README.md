@@ -1,13 +1,33 @@
-# Ganit Pro Calculator
+# Ganit Pro 2.0
 
-Ganit Pro is a simple, powerful calculator app for Android that combines three tools in one place. A menu bar at the top lets you switch between modes with a single tap.
+Ganit Pro 2.0 is an offline-first calculator web app packaged for Android with Capacitor. It keeps the original app's standard/scientific calculator and currency conversion concepts, and adds a navigation drawer, broad unit conversion, persistent memory, searchable history, saved items, CSV export, JSON backup/restore and share actions.
 
-**Normal mode (±)** handles everyday work: addition, subtraction, multiplication, division, percentages, decimals and brackets. Your recent calculations are saved in a history list, so you can tap any of them and use it again.
+## Features
+- Standard and scientific calculator (trigonometry, inverse trigonometry, logarithms, roots, powers, factorial, constants, degree/radian mode).
+- Unit converter with 17 categories and metric, imperial, scientific and digital units.
+- Currency converter with live rate refresh when online and cached/built-in indicative rates offline.
+- Calculation history (up to 500 records), saved calculations/conversions, search, sharing and delete.
+- Persistent calculator memory, CSV history export and JSON backup/restore.
+- Responsive dark/light theme and navigation drawer.
 
-**Scientific mode (π)** is made for students and professionals. It includes sine, cosine, tangent and their inverses, in both degrees and radians. You also get natural and base-10 logarithms, square roots, powers, factorials, the constants π and e, and memory keys.
+## Run locally
+This is a static HTML/CSS/JavaScript app. Open `index.html` in a modern browser, or serve the folder with a local static server.
 
-**Currency mode ($)** converts money between the world's currencies, such as Indian Rupees to US Dollars or Japanese Yen. With an internet connection, the app downloads daily exchange rates. Without one, it uses the last saved rates. You can also type your own rate, and swap the two currencies instantly. The app only converts amounts; it does not transfer real money.
+## Build Android APK
+Requires Node.js 22, Java 21 and Android SDK tooling.
 
-The design has a clean grid background, large buttons, and light and dark themes that follow your phone settings. Ganit Pro needs no account and shows no advertisements.
+```bash
+npm install
+npm run web:prepare
+npx cap add android   # first time only
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
 
-Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com)
+APK output: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Download it from the workflow run's Artifacts section.
+
+## Storage and privacy
+History, saved items, memory and cached exchange rates are stored locally in the app/browser origin using localStorage. Export a JSON backup before clearing app storage or reinstalling. Currency rates are indicative, may be stale offline, and are not financial quotes.
